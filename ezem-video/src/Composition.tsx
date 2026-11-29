@@ -1,0 +1,597 @@
+import React from "react";
+import {
+  AbsoluteFill,
+  Composition,
+  Easing,
+  interpolate,
+  random,
+  useCurrentFrame,
+} from "remotion";
+import { frank, heebo, mono } from "./fonts";
+
+const W = 1080;
+const H = 1920;
+const FPS = 30;
+
+// צבעים
+const BG = "#090e18";
+const INK = "#ece6d6";
+const BLUE = "#7fa6d8";
+const DIM = "rgba(127,166,216,0.45)";
+const ACC = "#e2543c";
+
+// גבולות השוטים (מאץ' קאטים)
+const CUT1 = 150;
+const CUT2 = 1020;
+const TOTAL = 1200;
+
+// ---------- כלי עזר ----------
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const OUT = Easing.bezier(0.16, 1, 0.3, 1);
+const INOUT = Easing.bezier(0.65, 0, 0.35, 1);
+
+const p = (f: number, start: number, dur: number, ease = OUT) =>
+  interpolate(f, [start, start + dur], [0, 1], { ...clamp, easing: ease });
+
+type Cam = { f: number; x: number; y: number; z: number; r: number; e?: (t: number) => number };
+
+const camAt = (f: number, keys: Cam[]) => {
+  if (f <= keys[0].f) return keys[0];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i];
+    const b = keys[i + 1];
+    if (f <= b.f) {
+      const t = (b.e ?? INOUT)((f - a.f) / (b.f - a.f));
+      // זום באינטרפולציה לוגריתמית - מרגיש כמו תנועת מצלמה אמיתית
+      const z = Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * t);
+      return { f, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z, r: a.r + (b.r - a.r) * t };
+    }
+  }
+  return keys[keys.length - 1];
+};
+
+// עולם עם מצלמה
+const World: React.FC<{ cam: Cam; children: React.ReactNode; frame: number }> = ({ cam, children, frame }) => {
+  // רעד מצלמה עדין ("יד")
+  const sx = Math.sin(frame / 23) * 3 + Math.sin(frame / 11) * 1.2;
+  const sy = Math.cos(frame / 29) * 3 + Math.sin(frame / 13) * 1.2;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        transformOrigin: "0 0",
+        transform: `translate(${W / 2 + sx}px, ${H / 2 + sy}px) rotate(${cam.r}deg) scale(${cam.z}) translate(${-cam.x}px, ${-cam.y}px)`,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+// שכבת SVG בקואורדינטות עולם
+const Svg: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
+  <svg
+    width={8000}
+    height={8000}
+    viewBox="-4000 -4000 8000 8000"
+    style={{ position: "absolute", left: -4000, top: -4000, overflow: "visible", ...style }}
+  >
+    {children}
+  </svg>
+);
+
+const Grid: React.FC<{ opacity?: number }> = ({ opacity = 1 }) => (
+  <Svg style={{ opacity }}>
+    <defs>
+      <pattern id="minor" width={40} height={40} patternUnits="userSpaceOnUse" x={0} y={0}>
+        <path d="M40 0 L0 0 0 40" fill="none" stroke="rgba(127,166,216,0.07)" strokeWidth={1} />
+      </pattern>
+      <pattern id="major" width={200} height={200} patternUnits="userSpaceOnUse" x={0} y={0}>
+        <rect width={200} height={200} fill="url(#minor)" />
+        <path d="M200 0 L0 0 0 200" fill="none" stroke="rgba(127,166,216,0.14)" strokeWidth={1.2} />
+      </pattern>
+    </defs>
+    <rect x={-4000} y={-4000} width={8000} height={8000} fill="url(#major)" />
+  </Svg>
+);
+
+// טקסט בעולם
+const T: React.FC<{
+  x: number;
+  y: number;
+  size: number;
+  font?: string;
+  weight?: number;
+  color?: string;
+  style?: React.CSSProperties;
+  anchor?: "center" | "right" | "left";
+  children: React.ReactNode;
+}> = ({ x, y, size, font = heebo, weight = 400, color = INK, style, anchor = "center", children }) => (
+  <div
+    style={{
+      position: "absolute",
+      left: x,
+      top: y,
+      fontFamily: font,
+      fontWeight: weight,
+      fontSize: size,
+      color,
+      direction: "rtl",
+      whiteSpace: "nowrap",
+      lineHeight: 1,
+      translate: anchor === "center" ? "-50% -50%" : anchor === "right" ? "-100% -50%" : "0 -50%",
+      ...style,
+    }}
+  >
+    {children}
+  </div>
+);
+
+// אנימציית מילה קינטית: נכנסת עם טשטוש, מרווח אותיות והחלקה
+const kin = (f: number, start: number, dur = 18, dist = 40): React.CSSProperties => {
+  const t = p(f, start, dur);
+  return {
+    opacity: t,
+    filter: `blur(${(1 - t) * 14}px)`,
+    letterSpacing: `${(1 - t) * 0.35}em`,
+    marginTop: (1 - t) * dist,
+  };
+};
+
+const Words: React.FC<{ text: string; f: number; start: number; gap?: number; stagger?: number }> = ({
+  text,
+  f,
+  start,
+  gap = 0.28,
+  stagger = 5,
+}) => (
+  <span style={{ display: "inline-flex", gap: `${gap}em`, direction: "rtl" }}>
+    {text.split(" ").map((w, i) => (
+      <span key={i} style={{ display: "inline-block", position: "relative", ...kin(f, start + i * stagger) }}>
+        {w}
+      </span>
+    ))}
+  </span>
+);
+
+// ---------- גאומטריה ----------
+const R_OUT = 440;
+const R_MID = 270;
+const R_CORE = 16;
+
+const pt = (r: number, deg: number) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
+const arc = (r: number, a0: number, a1: number) => {
+  const [x0, y0] = pt(r, a0);
+  const [x1, y1] = pt(r, a1);
+  return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+};
+const wobble = (r: number, amp: number, ph: number) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 360; i += 2) {
+    const a = (i * Math.PI) / 180;
+    const rr = r + amp * (0.6 * Math.sin(7 * a + ph) + 0.4 * Math.sin(13 * a - ph * 1.7));
+    pts.push(`${(rr * Math.cos(a)).toFixed(2)} ${(rr * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts;
+};
+
+const draw = (t: number): React.SVGProps<SVGPathElement> => ({
+  pathLength: 1,
+  strokeDasharray: "1 1",
+  strokeDashoffset: 1 - t,
+});
+
+// ---------- שוט 1: טיפוגרפיה קינטית ----------
+const Shot1: React.FC<{ f: number }> = ({ f }) => {
+  const cam = camAt(f, [
+    { f: 0, x: 0, y: -40, z: 0.94, r: 1.2 },
+    { f: CUT1, x: 0, y: 0, z: 1.0, r: 0, e: Easing.bezier(0.4, 0, 0.6, 1) },
+  ]);
+  const collapse = p(f, 98, 22, Easing.bezier(0.7, 0, 0.84, 0));
+  const lineT = p(f, 112, 30, Easing.bezier(0.3, 0, 0.1, 1));
+  const rows = [
+    { w: "לבושים", i: "03", y: -250, s: 40 },
+    { w: "מדות", i: "02", y: 0, s: 50 },
+    { w: "עצם", i: "01", y: 250, s: 60 },
+  ];
+  return (
+    <World cam={cam} frame={f}>
+      <Grid opacity={p(f, 0, 30)} />
+      <T x={0} y={-760} size={30} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 4, 20, 0) }}>
+        NOTE 11 — SECTION A–A
+      </T>
+      <T x={0} y={-560} size={92} weight={300} style={{ opacity: 1 - p(f, 92, 14) }}>
+        <Words text="לכל אדם יש" f={f} start={10} stagger={7} />
+      </T>
+      {rows.map((r) => {
+        const t = p(f, r.s, 22);
+        return (
+          <div
+            key={r.w}
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              translate: `0px ${r.y * (1 - collapse)}px`,
+              scale: `1 ${1 - collapse * 0.98}`,
+              opacity: 1 - p(f, 116, 6),
+            }}
+          >
+            <T x={0} y={0} size={210} weight={900} style={{ scale: interpolate(t, [0, 1], [1.35, 1]), ...kin(f, r.s, 22, 0) }}>
+              {r.w}
+            </T>
+            <T x={-470} y={-80} size={30} font={mono} color={ACC} anchor="left" style={{ direction: "ltr", opacity: p(f, r.s + 8, 10) }}>
+              {r.i}
+            </T>
+            <svg style={{ position: "absolute", left: -470, top: 110, overflow: "visible" }} width={940} height={4}>
+              <path d="M940 1 L0 1" stroke={DIM} strokeWidth={2} fill="none" {...draw(p(f, r.s + 6, 26))} />
+            </svg>
+          </div>
+        );
+      })}
+      {/* קו מרכז - יעבור במאץ' קאט לציר החתך */}
+      <Svg>
+        <path
+          d="M620 0 L-620 0"
+          stroke={BLUE}
+          strokeWidth={2.4}
+          strokeDasharray="60 14 8 14"
+          fill="none"
+          style={{ clipPath: `inset(0 0 0 ${(1 - lineT) * 100}%)` }}
+        />
+      </Svg>
+    </World>
+  );
+};
+
+// ---------- שוט 2: השרטוט הטכני והמצלמה הרציפה ----------
+const CAM2: Cam[] = [
+  { f: CUT1, x: 0, y: 0, z: 0.95, r: 0 },
+  { f: 270, x: 0, y: -40, z: 0.88, r: 0 },
+  { f: 330, x: 0, y: -50, z: 0.9, r: 0, e: Easing.linear },
+  { f: 380, x: 0, y: 690, z: 1.85, r: -4 },
+  { f: 560, x: 0, y: 715, z: 1.97, r: -6, e: Easing.linear },
+  { f: 615, x: -560, y: 0, z: 1.85, r: -90 },
+  { f: 780, x: -575, y: 8, z: 1.96, r: -93, e: Easing.linear },
+  { f: 835, x: 0, y: 0, z: 4.4, r: -180 },
+  { f: 985, x: 0, y: 0, z: 4.75, r: -186, e: Easing.linear },
+  { f: CUT2, x: 0, y: 0, z: 160 * (13 / 16), r: -200, e: Easing.bezier(0.7, 0, 0.95, 0.4) },
+];
+
+const Leader: React.FC<{ d: string; t: number }> = ({ d, t }) => (
+  <path d={d} stroke={BLUE} strokeWidth={1.6} fill="none" {...draw(t)} />
+);
+
+const Shot2: React.FC<{ f: number }> = ({ f }) => {
+  const cam = camAt(f, CAM2);
+
+  // שלבי הבנייה
+  const vAxis = p(f, 150, 40);
+  const outT = [0, 1, 2].map((i) => p(f, 160 + i * 12, 40, INOUT));
+  const midT = p(f, 175, 45, INOUT);
+  const coreT = p(f, 205, 18);
+  const labT = p(f, 220, 30);
+
+  // תחנה B: החלפת הלבושים
+  const erase = p(f, 410, 26, INOUT);
+  const redraw = [0, 1, 2].map((i) => p(f, 436 + i * 8, 34, INOUT));
+
+  // תחנה C: עידון המדות
+  const amp = interpolate(f, [150, 650, 750], [16, 16, 0], { ...clamp, easing: INOUT });
+  const ph = f / 40;
+
+  // תחנה D: הכל מסתובב, העצם קבוע
+  const spin = interpolate(f, [800, CUT2], [0, 70], { ...clamp, easing: Easing.bezier(0.5, 0, 0.9, 1) });
+
+  // מיקוד
+  const focusB = p(f, 360, 30) * (1 - p(f, 570, 30));
+  const focusC = p(f, 580, 30) * (1 - p(f, 790, 30));
+  const focusD = p(f, 790, 30);
+  const outOp = 1 - 0.85 * focusC - 0.55 * focusD;
+  const midOp = 1 - 0.6 * focusB - 0.55 * focusD;
+  const overviewOp = 1 - p(f, 330, 30);
+
+  const midOuter = wobble(R_MID + 16, amp, ph);
+  const midInner = wobble(R_MID - 16, amp * 0.8, ph + 0.6);
+  const bandPath = `M${midOuter.join(" L")} Z M${[...midInner].reverse().join(" L")} Z`;
+
+  const ARCS = [
+    { c: -90, name: "מחשבה" },
+    { c: 30, name: "דיבור" },
+    { c: 150, name: "מעשה" },
+  ];
+
+  return (
+    <World cam={cam} frame={f}>
+      <Grid />
+      <Svg>
+        <defs>
+          <pattern id="hatch" width={12} height={12} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1={0} y1={0} x2={0} y2={12} stroke={BLUE} strokeWidth={1.4} opacity={0.55} />
+          </pattern>
+          <radialGradient id="coreGlow">
+            <stop offset="0" stopColor={ACC} stopOpacity={0.55} />
+            <stop offset="1" stopColor={ACC} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+
+        {/* צירים */}
+        <path d="M620 0 L-620 0" stroke={BLUE} strokeWidth={2.4} strokeDasharray="60 14 8 14" fill="none" opacity={1 - 0.6 * p(f, 240, 40)} />
+        <path
+          d="M0 -620 L0 620"
+          stroke={BLUE}
+          strokeWidth={2.4}
+          strokeDasharray="60 14 8 14"
+          fill="none"
+          opacity={1 - 0.6 * p(f, 240, 40)}
+          style={{ clipPath: `inset(${(1 - vAxis) * 50}% 0 ${(1 - vAxis) * 50}% 0)` }}
+        />
+
+        {/* לבושים: שלוש קשתות */}
+        <g transform={`rotate(${spin})`} opacity={outOp}>
+          <circle r={R_OUT + 34} fill="none" stroke={DIM} strokeWidth={1} strokeDasharray="4 10" opacity={labT} />
+          {ARCS.map((a, i) => (
+            <path
+              key={a.name}
+              d={arc(R_OUT, a.c - 55, a.c + 55)}
+              stroke={INK}
+              strokeWidth={22}
+              fill="none"
+              {...draw(outT[i] * (1 - erase))}
+            />
+          ))}
+          {/* הלבושים החדשים */}
+          {ARCS.map((a, i) => (
+            <path
+              key={"n" + a.name}
+              d={arc(R_OUT, a.c - 85, a.c - 5)}
+              stroke={ACC}
+              strokeWidth={22}
+              fill="none"
+              {...draw(redraw[i])}
+            />
+          ))}
+        </g>
+
+        {/* מדות: טבעת מקווקוות */}
+        <g transform={`rotate(${-spin * 0.6})`} opacity={midOp}>
+          <path d={bandPath} fill="url(#hatch)" fillRule="evenodd" opacity={p(f, 200, 30)} />
+          <path d={`M${midOuter.join(" L")} Z`} stroke={INK} strokeWidth={3} fill="none" {...draw(midT)} />
+          <path d={`M${midInner.join(" L")} Z`} stroke={INK} strokeWidth={3} fill="none" {...draw(midT)} />
+        </g>
+
+        {/* עצם */}
+        <circle r={110 * coreT} fill="url(#coreGlow)" opacity={0.5 + 0.5 * focusD} />
+        <circle r={34} fill="none" stroke={ACC} strokeWidth={1.2} strokeDasharray="3 5" opacity={coreT} />
+        <path d="M-70 0 L-26 0 M26 0 L70 0 M0 -70 L0 -26 M0 26 L0 70" stroke={ACC} strokeWidth={1.4} opacity={coreT} />
+
+        {/* קווי מידה וקריאות - מבט על */}
+        <g opacity={overviewOp}>
+          <Leader d="M311 -311 L380 -410 L540 -410" t={labT} />
+          <Leader d="M-234 -135 L-380 -470 L-545 -470" t={p(f, 228, 30)} />
+          <Leader d="M-12 12 L-200 640 L-330 640" t={p(f, 236, 30)} />
+          <g opacity={p(f, 215, 30)}>
+            <path d="M-440 20 L-440 560 M440 20 L440 560" stroke={DIM} strokeWidth={1} />
+            <path d="M-440 530 L440 530" stroke={BLUE} strokeWidth={1.4} {...draw(p(f, 215, 40))} />
+            <path d="M-440 530 l22 -7 l0 14 Z M440 530 l-22 -7 l0 14 Z" fill={BLUE} />
+          </g>
+        </g>
+      </Svg>
+
+      <div style={{ position: "absolute", left: -R_CORE * coreT, top: -R_CORE * coreT, width: 2 * R_CORE * coreT, height: 2 * R_CORE * coreT, borderRadius: "50%", background: ACC }} />
+
+      {/* תוויות מבט-על */}
+      <div style={{ opacity: overviewOp }}>
+        <T x={0} y={-790} size={28} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 160, 20, 0) }}>
+          SECTION A–A · SCALE 1:1
+        </T>
+        <T x={0} y={-700} size={76} weight={900}>
+          <Words text="עצם · מדות · לבושים" f={f} start={170} stagger={6} />
+        </T>
+        <T x={540} y={-445} size={46} weight={700} anchor="right" style={kin(f, 235, 18, 0)}>
+          לבושים
+        </T>
+        <T x={-545} y={-505} size={46} weight={700} anchor="left" style={kin(f, 243, 18, 0)}>
+          מדות
+        </T>
+        <T x={-330} y={605} size={46} weight={700} anchor="left" style={{ ...kin(f, 251, 18, 0), color: ACC }}>
+          עצם
+        </T>
+        <T x={0} y={565} size={26} font={mono} color={BLUE} style={{ direction: "ltr", opacity: p(f, 230, 20) }}>
+          Ø 880
+        </T>
+      </div>
+
+      {/* שמות הלבושים על הקשתות */}
+      <div style={{ rotate: `${spin}deg`, position: "absolute", left: 0, top: 0, opacity: outOp }}>
+        {ARCS.map((a, i) => {
+          const [x, y] = pt(R_OUT + 72, a.c);
+          return (
+            <T key={a.name} x={x} y={y} size={34} weight={400} color={INK} style={{ rotate: `${4 - spin}deg`, opacity: p(f, 250 + i * 6, 20) * (1 - erase * 0.5) }}>
+              {a.name}
+            </T>
+          );
+        })}
+      </div>
+
+      {/* ---------- תחנה B: לבושים ---------- */}
+      <div style={{ position: "absolute", left: 0, top: 820, rotate: "5deg", opacity: 1 - p(f, 565, 20) }}>
+        <T x={0} y={-180} size={20} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 372, 18, 0) }}>
+          LAYER A — OUTER / 03
+        </T>
+        <T x={0} y={-110} size={82} weight={900} style={kin(f, 378, 22)}>
+          לבושים
+        </T>
+        <T x={0} y={-35} size={28} weight={300} color={INK}>
+          <Words text="לפי כל השיטות — אפשר לשנות לגמרי" f={f} start={392} stagger={4} />
+        </T>
+        <T x={0} y={50} size={40} font={frank} weight={700} color={ACC}>
+          <Words text="״אני אחר" f={f} start={462} stagger={8} />
+        </T>
+        <T x={0} y={105} size={40} font={frank} weight={700} color={INK}>
+          <Words text="ואיני אותו האיש" f={f} start={480} stagger={7} />
+        </T>
+        <T x={0} y={160} size={40} font={frank} weight={700} color={INK}>
+          <Words text="שעשה אותן המעשים״" f={f} start={500} stagger={7} />
+        </T>
+        <T x={0} y={215} size={18} weight={400} color={BLUE} style={kin(f, 520, 18, 0)}>
+          רמב״ם, הלכות תשובה פ״ב ה״ד
+        </T>
+      </div>
+
+      {/* ---------- תחנה C: מדות ---------- */}
+      <div style={{ position: "absolute", left: -760, top: 0, rotate: "90deg", opacity: p(f, 590, 20) * (1 - p(f, 790, 20)) }}>
+        <T x={0} y={-190} size={20} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 612, 18, 0) }}>
+          LAYER B — TRAITS / 02
+        </T>
+        <T x={0} y={-120} size={82} weight={900} style={kin(f, 618, 22)}>
+          מדות
+        </T>
+        <T x={0} y={-45} size={28} weight={300}>
+          <Words text="על ידי עבודת חב״ד" f={f} start={632} stagger={5} />
+        </T>
+        <T x={0} y={0} size={28} weight={300}>
+          <Words text="אפשר לשנות גם את המדות" f={f} start={650} stagger={5} />
+        </T>
+        <div style={{ position: "absolute", left: 0, top: 80, opacity: p(f, 690, 16) }}>
+          <T x={0} y={0} size={44} weight={700} color={DIM}>
+            שינוי ממשי
+          </T>
+          <svg style={{ position: "absolute", left: -125, top: -2, overflow: "visible" }} width={250} height={4}>
+            <path d="M250 2 L0 2" stroke={ACC} strokeWidth={5} {...draw(p(f, 712, 18, INOUT))} />
+          </svg>
+        </div>
+        <T x={0} y={150} size={64} font={frank} weight={700} color={ACC} style={kin(f, 732, 22)}>
+          אלא עידון
+        </T>
+        <T x={0} y={205} size={18} font={mono} color={BLUE} style={{ direction: "ltr", opacity: p(f, 745, 16) }}>
+          AMPLITUDE 16 → 0
+        </T>
+      </div>
+
+      {/* ---------- תחנה D: עצם ---------- */}
+      <div style={{ position: "absolute", left: 0, top: 0, rotate: "183deg", opacity: p(f, 815, 20) * (1 - p(f, 990, 14)) }}>
+        <T x={0} y={-118} size={9} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 830, 16, 0) }}>
+          LAYER C — CORE / 01 · Δ = 0
+        </T>
+        <T x={0} y={-92} size={30} weight={900} color={ACC} style={kin(f, 836, 20)}>
+          עצם
+        </T>
+        <T x={0} y={62} size={15} font={frank} weight={700}>
+          <Words text="״כל עצם בלתי משתנה״" f={f} start={858} stagger={6} />
+        </T>
+        <T x={0} y={80} size={9} color={BLUE} style={kin(f, 884, 16, 0)}>
+          דרך חיים, שער התשובה
+        </T>
+        <T x={0} y={104} size={11} weight={300}>
+          <Words text="העצמיות כלל לא נודעת" f={f} start={905} stagger={5} />
+        </T>
+        <T x={0} y={122} size={9} font={mono} color={ACC} style={{ ...kin(f, 935, 16, 0) }}>
+          ? · רדל״א
+        </T>
+      </div>
+    </World>
+  );
+};
+
+// ---------- שוט 3: חשיפה ----------
+const DOT = { x: -262, y: 128, r: 13 };
+
+const Shot3: React.FC<{ f: number }> = ({ f }) => {
+  const cam = camAt(f, [
+    { f: CUT2, x: DOT.x, y: DOT.y, z: 160, r: -12 },
+    { f: 1110, x: -20, y: 10, z: 1.05, r: 0, e: Easing.bezier(0.45, 0, 0.15, 1) },
+    { f: TOTAL, x: -20, y: 20, z: 0.96, r: 0.6, e: Easing.linear },
+  ]);
+  return (
+    <World cam={cam} frame={f}>
+      <Grid opacity={p(f, CUT2 + 20, 40)} />
+      <T x={-10} y={-460} size={26} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 1075, 18, 0) }}>
+        RESULT — INNER CHANGE
+      </T>
+      <T x={-10} y={-80} size={190} font={frank} weight={700} style={{ opacity: p(f, 1040, 24) }}>
+        מי אני
+      </T>
+      <T x={DOT.x + 32} y={110} size={190} font={frank} weight={700} anchor="left" style={{ opacity: p(f, 1048, 24) }}>
+        ומה אני
+      </T>
+      <Svg>
+        <path d="M-470 290 L450 290" stroke={DIM} strokeWidth={2} {...draw(p(f, 1095, 30, INOUT))} />
+      </Svg>
+      <div style={{ position: "absolute", left: DOT.x - DOT.r, top: DOT.y - DOT.r, width: 2 * DOT.r, height: 2 * DOT.r, borderRadius: "50%", background: ACC }} />
+      <T x={-10} y={360} size={44} weight={300}>
+        <Words text="עידון המדות — שינוי פנימי" f={f} start={1105} stagger={5} />
+      </T>
+      <T x={-10} y={430} size={44} weight={700}>
+        <Words text="מקבלים ׳חוש׳ באותו עצם" f={f} start={1125} stagger={5} />
+      </T>
+      <T x={-10} y={700} size={24} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 1150, 18, 0) }}>
+        NOTE 11 · END
+      </T>
+    </World>
+  );
+};
+
+// ---------- גימור קולנועי ----------
+const Finish: React.FC<{ f: number }> = ({ f }) => {
+  const fade = interpolate(f, [0, 12, TOTAL - 24, TOTAL], [1, 0, 0, 1], clamp);
+  // הבזק קצר בכל קאט
+  const flash = Math.max(
+    interpolate(f, [CUT1 - 1, CUT1, CUT1 + 6], [0, 0.18, 0], clamp),
+    interpolate(f, [CUT2 - 1, CUT2, CUT2 + 8], [0, 0.12, 0], clamp),
+  );
+  const leakX = 50 + Math.sin(f / 60) * 30;
+  const leakY = 30 + Math.cos(f / 75) * 20;
+  return (
+    <>
+      {/* דליפת אור חמה */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(circle at ${leakX}% ${leakY}%, rgba(255,140,80,0.10), rgba(0,0,0,0) 55%)`,
+          mixBlendMode: "screen",
+        }}
+      />
+      {/* וינייטה */}
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.75) 100%)" }} />
+      {/* גרעין פילם */}
+      <AbsoluteFill style={{ mixBlendMode: "overlay", opacity: 0.22 }}>
+        <svg width={W} height={H}>
+          <filter id="grain">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={Math.floor(random(f) * 1000)} />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width={W} height={H} filter="url(#grain)" />
+        </svg>
+      </AbsoluteFill>
+      {/* פסי קולנוע עדינים */}
+      <AbsoluteFill style={{ borderTop: `70px solid ${BG}`, borderBottom: `70px solid ${BG}`, opacity: 0.85 }} />
+      <AbsoluteFill style={{ backgroundColor: "white", opacity: flash }} />
+      <AbsoluteFill style={{ backgroundColor: "black", opacity: fade }} />
+    </>
+  );
+};
+
+export const MyComponent: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: "hidden" }}>
+      {f < CUT1 ? <Shot1 f={f} /> : f < CUT2 ? <Shot2 f={f} /> : <Shot3 f={f} />}
+      <Finish f={f} />
+    </AbsoluteFill>
+  );
+};
+
+export const MyComposition = () => {
+  return (
+    <Composition
+      id="EtzemMidotLevushim"
+      component={MyComponent}
+      durationInFrames={TOTAL}
+      fps={FPS}
+      width={W}
+      height={H}
+    />
+  );
+};
