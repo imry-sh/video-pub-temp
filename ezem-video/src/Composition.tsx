@@ -5,8 +5,11 @@ import {
   Easing,
   interpolate,
   random,
+  Sequence,
+  staticFile,
   useCurrentFrame,
 } from "remotion";
+import { Audio } from "@remotion/media";
 import { frank, heebo, mono } from "./fonts";
 
 const W = 1080;
@@ -189,20 +192,20 @@ const Shot1: React.FC<{ f: number }> = ({ f }) => {
     { f: 0, x: 0, y: -40, z: 0.94, r: 1.2 },
     { f: CUT1, x: 0, y: 0, z: 1.0, r: 0, e: Easing.bezier(0.4, 0, 0.6, 1) },
   ]);
-  const collapse = p(f, 98, 22, Easing.bezier(0.7, 0, 0.84, 0));
-  const lineT = p(f, 112, 30, Easing.bezier(0.3, 0, 0.1, 1));
+  const collapse = p(f, 106, 20, Easing.bezier(0.7, 0, 0.84, 0));
+  const lineT = p(f, 118, 28, Easing.bezier(0.3, 0, 0.1, 1));
   const rows = [
-    { w: "לבושים", i: "03", y: -250, s: 40 },
-    { w: "מדות", i: "02", y: 0, s: 50 },
-    { w: "עצם", i: "01", y: 250, s: 60 },
+    { w: "לבושים", i: "03", y: -250, s: 86 },
+    { w: "מדות", i: "02", y: 0, s: 74 },
+    { w: "עצם", i: "01", y: 250, s: 62 },
   ];
   return (
     <World cam={cam} frame={f}>
       <Grid opacity={p(f, 0, 30)} />
-      <T x={0} y={-760} size={30} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 4, 20, 0) }}>
-        NOTE 11 — SECTION A–A
+      <T x={0} y={-760} size={32} color={BLUE} style={{ ...kin(f, 4, 20, 0) }}>
+        הערה יא · חתך א–א
       </T>
-      <T x={0} y={-560} size={92} weight={300} style={{ opacity: 1 - p(f, 92, 14) }}>
+      <T x={0} y={-560} size={92} weight={300} style={{ opacity: 1 - p(f, 100, 14) }}>
         <Words text="לכל אדם יש" f={f} start={10} stagger={7} />
       </T>
       {rows.map((r) => {
@@ -216,7 +219,7 @@ const Shot1: React.FC<{ f: number }> = ({ f }) => {
               top: 0,
               translate: `0px ${r.y * (1 - collapse)}px`,
               scale: `1 ${1 - collapse * 0.98}`,
-              opacity: 1 - p(f, 116, 6),
+              opacity: 1 - p(f, 122, 6),
             }}
           >
             <T x={0} y={0} size={210} weight={900} style={{ scale: interpolate(t, [0, 1], [1.35, 1]), ...kin(f, r.s, 22, 0) }}>
@@ -279,7 +282,7 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
   const redraw = [0, 1, 2].map((i) => p(f, 436 + i * 8, 34, INOUT));
 
   // תחנה C: עידון המדות
-  const amp = interpolate(f, [150, 650, 750], [16, 16, 0], { ...clamp, easing: INOUT });
+  const amp = interpolate(f, [150, 735, 778], [16, 16, 0], { ...clamp, easing: INOUT });
   const ph = f / 40;
 
   // תחנה D: הכל מסתובב, העצם קבוע
@@ -369,9 +372,9 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
 
         {/* קווי מידה וקריאות - מבט על */}
         <g opacity={overviewOp}>
-          <Leader d="M311 -311 L380 -410 L540 -410" t={labT} />
-          <Leader d="M-234 -135 L-380 -470 L-545 -470" t={p(f, 228, 30)} />
-          <Leader d="M-12 12 L-200 640 L-330 640" t={p(f, 236, 30)} />
+          <Leader d="M311 -311 L380 -410 L540 -410" t={p(f, 220, 30)} />
+          <Leader d="M-234 -135 L-380 -470 L-545 -470" t={p(f, 258, 30)} />
+          <Leader d="M-12 12 L-200 640 L-330 640" t={p(f, 306, 26)} />
           <g opacity={p(f, 215, 30)}>
             <path d="M-440 20 L-440 560 M440 20 L440 560" stroke={DIM} strokeWidth={1} />
             <path d="M-440 530 L440 530" stroke={BLUE} strokeWidth={1.4} {...draw(p(f, 215, 40))} />
@@ -384,19 +387,19 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
 
       {/* תוויות מבט-על */}
       <div style={{ opacity: overviewOp }}>
-        <T x={0} y={-790} size={28} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 160, 20, 0) }}>
-          SECTION A–A · SCALE 1:1
+        <T x={0} y={-790} size={30} color={BLUE} style={{ ...kin(f, 160, 20, 0) }}>
+          חתך א–א · מבנה האדם
         </T>
         <T x={0} y={-700} size={76} weight={900}>
           <Words text="עצם · מדות · לבושים" f={f} start={170} stagger={6} />
         </T>
-        <T x={540} y={-445} size={46} weight={700} anchor="right" style={kin(f, 235, 18, 0)}>
+        <T x={540} y={-445} size={46} weight={700} anchor="right" style={kin(f, 225, 18, 0)}>
           לבושים
         </T>
-        <T x={-545} y={-505} size={46} weight={700} anchor="left" style={kin(f, 243, 18, 0)}>
+        <T x={-545} y={-505} size={46} weight={700} anchor="left" style={kin(f, 265, 18, 0)}>
           מדות
         </T>
-        <T x={-330} y={605} size={46} weight={700} anchor="left" style={{ ...kin(f, 251, 18, 0), color: ACC }}>
+        <T x={-330} y={605} size={46} weight={700} anchor="left" style={{ ...kin(f, 312, 18, 0), color: ACC }}>
           עצם
         </T>
         <T x={0} y={565} size={26} font={mono} color={BLUE} style={{ direction: "ltr", opacity: p(f, 230, 20) }}>
@@ -418,8 +421,8 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
 
       {/* ---------- תחנה B: לבושים ---------- */}
       <div style={{ position: "absolute", left: 0, top: 820, rotate: "5deg", opacity: 1 - p(f, 565, 20) }}>
-        <T x={0} y={-180} size={20} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 372, 18, 0) }}>
-          LAYER A — OUTER / 03
+        <T x={0} y={-180} size={22} color={BLUE} style={{ ...kin(f, 372, 18, 0) }}>
+          שכבה חיצונית · 03
         </T>
         <T x={0} y={-110} size={82} weight={900} style={kin(f, 378, 22)}>
           לבושים
@@ -443,8 +446,8 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
 
       {/* ---------- תחנה C: מדות ---------- */}
       <div style={{ position: "absolute", left: -760, top: 0, rotate: "90deg", opacity: p(f, 590, 20) * (1 - p(f, 790, 20)) }}>
-        <T x={0} y={-190} size={20} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 612, 18, 0) }}>
-          LAYER B — TRAITS / 02
+        <T x={0} y={-190} size={22} color={BLUE} style={{ ...kin(f, 612, 18, 0) }}>
+          שכבה אמצעית · 02
         </T>
         <T x={0} y={-120} size={82} weight={900} style={kin(f, 618, 22)}>
           מדות
@@ -466,15 +469,15 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
         <T x={0} y={150} size={64} font={frank} weight={700} color={ACC} style={kin(f, 732, 22)}>
           אלא עידון
         </T>
-        <T x={0} y={205} size={18} font={mono} color={BLUE} style={{ direction: "ltr", opacity: p(f, 745, 16) }}>
-          AMPLITUDE 16 → 0
+        <T x={0} y={205} size={20} color={BLUE} style={{ opacity: p(f, 745, 16) }}>
+          אותה מדה · מזוככת
         </T>
       </div>
 
       {/* ---------- תחנה D: עצם ---------- */}
       <div style={{ position: "absolute", left: 0, top: 0, rotate: "183deg", opacity: p(f, 815, 20) * (1 - p(f, 990, 14)) }}>
-        <T x={0} y={-118} size={9} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 830, 16, 0) }}>
-          LAYER C — CORE / 01 · Δ = 0
+        <T x={0} y={-118} size={10} color={BLUE} style={{ ...kin(f, 830, 16, 0) }}>
+          שכבה פנימית · 01
         </T>
         <T x={0} y={-92} size={30} weight={900} color={ACC} style={kin(f, 836, 20)}>
           עצם
@@ -502,40 +505,40 @@ const DOT = { x: -262, y: 128, r: 13 };
 const Shot3: React.FC<{ f: number }> = ({ f }) => {
   const cam = camAt(f, [
     { f: CUT2, x: DOT.x, y: DOT.y, z: 160, r: -12 },
-    { f: 1110, x: -20, y: 10, z: 1.05, r: 0, e: Easing.bezier(0.45, 0, 0.15, 1) },
+    { f: 1056, x: -20, y: 10, z: 1.05, r: 0, e: Easing.bezier(0.45, 0, 0.15, 1) },
     { f: TOTAL, x: -20, y: 20, z: 0.96, r: 0.6, e: Easing.linear },
   ]);
   return (
     <World cam={cam} frame={f}>
       <Grid opacity={p(f, CUT2 + 20, 40)} />
-      <T x={-10} y={-460} size={26} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 1075, 18, 0) }}>
-        RESULT — INNER CHANGE
+      <T x={-10} y={-460} size={30} color={BLUE} style={{ ...kin(f, 1048, 18, 0) }}>
+        התוצאה · שינוי פנימי
       </T>
-      <T x={-10} y={-80} size={190} font={frank} weight={700} style={{ opacity: p(f, 1040, 24) }}>
+      <T x={-10} y={-80} size={190} font={frank} weight={700} style={{ ...kin(f, 1108, 16) }}>
         מי אני
       </T>
-      <T x={DOT.x + 32} y={110} size={190} font={frank} weight={700} anchor="left" style={{ opacity: p(f, 1048, 24) }}>
+      <T x={DOT.x + 32} y={110} size={190} font={frank} weight={700} anchor="left" style={{ ...kin(f, 1120, 16) }}>
         ומה אני
       </T>
       <Svg>
-        <path d="M-470 290 L450 290" stroke={DIM} strokeWidth={2} {...draw(p(f, 1095, 30, INOUT))} />
+        <path d="M-470 290 L450 290" stroke={DIM} strokeWidth={2} {...draw(p(f, 1052, 30, INOUT))} />
       </Svg>
       <div style={{ position: "absolute", left: DOT.x - DOT.r, top: DOT.y - DOT.r, width: 2 * DOT.r, height: 2 * DOT.r, borderRadius: "50%", background: ACC }} />
       <T x={-10} y={360} size={44} weight={300}>
-        <Words text="עידון המדות — שינוי פנימי" f={f} start={1105} stagger={5} />
+        <Words text="עידון המדות — שינוי פנימי" f={f} start={1060} stagger={4} />
       </T>
       <T x={-10} y={430} size={44} weight={700}>
-        <Words text="מקבלים ׳חוש׳ באותו עצם" f={f} start={1125} stagger={5} />
+        <Words text="מקבלים ׳חוש׳ באותו עצם" f={f} start={1084} stagger={4} />
       </T>
-      <T x={-10} y={700} size={24} font={mono} color={BLUE} style={{ direction: "ltr", ...kin(f, 1150, 18, 0) }}>
-        NOTE 11 · END
+      <T x={-10} y={700} size={28} color={BLUE} style={{ ...kin(f, 1150, 18, 0) }}>
+        עפ״י הערה יא
       </T>
     </World>
   );
 };
 
 // ---------- גימור קולנועי ----------
-const Finish: React.FC<{ f: number }> = ({ f }) => {
+const Finish: React.FC<{ f: number; real: number }> = ({ f, real }) => {
   const fade = interpolate(f, [0, 12, TOTAL - 24, TOTAL], [1, 0, 0, 1], clamp);
   // הבזק קצר בכל קאט
   const flash = Math.max(
@@ -559,7 +562,7 @@ const Finish: React.FC<{ f: number }> = ({ f }) => {
       <AbsoluteFill style={{ mixBlendMode: "overlay", opacity: 0.22 }}>
         <svg width={W} height={H}>
           <filter id="grain">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={Math.floor(random(f) * 1000)} />
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={Math.floor(random(real) * 1000)} />
             <feColorMatrix type="saturate" values="0" />
           </filter>
           <rect width={W} height={H} filter="url(#grain)" />
@@ -573,12 +576,75 @@ const Finish: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
+// מיפוי זמן: מאריך את התחנות כדי לפנות מקום לקריינות (חדש → ציר המקור)
+const REMAP: [number, number][] = [
+  [0, 0],
+  [117, 62], // "עצם"
+  [171, 86], // "ולבושים"
+  [222, CUT1], // מאץ' קאט 1
+  [321, 225], // "בחוץ – הלבושים"
+  [385, 265], // "באמצע – המדות"
+  [512, 315], // "העצם"
+  [540, 330],
+  [590, 380], // נסיעה ללבושים
+  [741, 396], // "אותם אפשר להחליף לגמרי"
+  [877, 462], // "אני אחר"
+  [915, 480],
+  [944, 500],
+  [975, 520],
+  [1010, 560],
+  [1060, 615], // נסיעה למדות
+  [1152, 632], // "בעבודה פנימית"
+  [1232, 650], // "אפשר לשנות גם אותן"
+  [1311, 690], // "לא שינוי"
+  [1330, 712],
+  [1367, 732], // "זה עידון"
+  [1480, 778], // "רק מזוככת"
+  [1530, 835], // נסיעה לעצם
+  [1643, 858], // "כל עצם בלתי משתנה"
+  [1700, 884],
+  [1743, 905], // "נסתר"
+  [1790, 935],
+  [1830, 985],
+  [1860, CUT2], // מאץ' קאט 2 – "אז מה כן משתנה?"
+  [1921, 1060], // "כשמעדנים את המדות"
+  [1992, 1084], // "לחוש את העצם"
+  [2087, 1108], // "מי אני"
+  [2103, 1120], // "ומה אני"
+  [2250, TOTAL],
+];
+const OUT_TOTAL = REMAP[REMAP.length - 1][0];
+const remap = (f: number) =>
+  interpolate(
+    f,
+    REMAP.map((r) => r[0]),
+    REMAP.map((r) => r[1]),
+    clamp,
+  );
+
+// קריינות: כשתהיה הקלטה, לשים ב-public/audio/narration.mp3 ולהפוך ל-true
+const HAS_NARRATION = true;
+const VO_START = 30;
+const VO_END = VO_START + 70 * 30;
+
 export const MyComponent: React.FC = () => {
-  const f = useCurrentFrame();
+  const real = useCurrentFrame();
+  const f = remap(real);
+  const musicVol = (t: number) =>
+    interpolate(t, [0, 45, OUT_TOTAL - 75, OUT_TOTAL], [0, 1, 1, 0], clamp) *
+    (HAS_NARRATION
+      ? interpolate(t, [0, VO_START, VO_START + 15, VO_END, VO_END + 30], [0.7, 0.7, 0.26, 0.26, 0.7], clamp)
+      : 0.75);
   return (
     <AbsoluteFill style={{ backgroundColor: BG, overflow: "hidden" }}>
       {f < CUT1 ? <Shot1 f={f} /> : f < CUT2 ? <Shot2 f={f} /> : <Shot3 f={f} />}
-      <Finish f={f} />
+      <Finish f={f} real={real} />
+      <Audio src={staticFile("audio/nigun-734-piano.mp3")} volume={musicVol} />
+      {HAS_NARRATION ? (
+        <Sequence from={VO_START}>
+          <Audio src={staticFile("audio/narration.mp3")} volume={1.6} />
+        </Sequence>
+      ) : null}
     </AbsoluteFill>
   );
 };
@@ -588,7 +654,7 @@ export const MyComposition = () => {
     <Composition
       id="EtzemMidotLevushim"
       component={MyComponent}
-      durationInFrames={TOTAL}
+      durationInFrames={OUT_TOTAL}
       fps={FPS}
       width={W}
       height={H}
