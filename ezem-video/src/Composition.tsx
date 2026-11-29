@@ -5,6 +5,7 @@ import {
   Easing,
   interpolate,
   random,
+  Img,
   Sequence,
   staticFile,
   useCurrentFrame,
@@ -530,19 +531,92 @@ const Shot3: React.FC<{ f: number }> = ({ f }) => {
       <T x={-10} y={430} size={44} weight={700}>
         <Words text="מקבלים ׳חוש׳ באותו עצם" f={f} start={1084} stagger={4} />
       </T>
-      <T x={-10} y={640} size={34} weight={400} color={BLUE} style={{ ...kin(f, 1130, 18, 0) }}>
-        על פי שיעור ״ענינה של תורת החסידות״
+    </World>
+  );
+};
+
+// ---------- פלח סיום: מקור ולוגואים ----------
+const END_LEN = 240;
+const EndCard: React.FC<{ f: number }> = ({ f }) => {
+  const cam = camAt(f, [
+    { f: 0, x: 0, y: 30, z: 0.93, r: -0.6 },
+    { f: END_LEN, x: 0, y: 0, z: 0.99, r: 0, e: Easing.bezier(0.2, 0, 0.3, 1) },
+  ]);
+  const frameT = p(f, 0, 40, INOUT);
+  return (
+    <World cam={cam} frame={f}>
+      <Grid opacity={p(f, 0, 20)} />
+      {/* מסגרת בסגנון "טבלת כותרת" של שרטוט טכני */}
+      <Svg>
+        <rect x={-450} y={-730} width={900} height={1460} fill="none" stroke={BLUE} strokeWidth={2.4} {...(draw(frameT) as object)} />
+        <rect x={-434} y={-714} width={868} height={1428} fill="none" stroke={DIM} strokeWidth={1} opacity={p(f, 20, 20)} />
+        <path d="M450 -330 L-450 -330" stroke={BLUE} strokeWidth={1.6} {...draw(p(f, 18, 30, INOUT))} />
+        <path d="M450 330 L-450 330" stroke={BLUE} strokeWidth={1.6} {...draw(p(f, 24, 30, INOUT))} />
+        <path d="M-300 205 L300 205" stroke={DIM} strokeWidth={1.4} {...draw(p(f, 70, 26, INOUT))} />
+      </Svg>
+      {/* נפלאות */}
+      <T x={0} y={-668} size={32} color={BLUE} style={kin(f, 22, 18, 0)}>
+        מתוך
       </T>
-      <T x={-10} y={690} size={34} weight={700} color={BLUE} style={{ ...kin(f, 1136, 18, 0) }}>
+      <Img
+        src={staticFile("logos/niflaot.png")}
+        style={{
+          position: "absolute",
+          left: -360,
+          top: -610,
+          width: 720,
+          opacity: p(f, 26, 24),
+          filter: `blur(${(1 - p(f, 26, 24)) * 12}px)`,
+          scale: interpolate(p(f, 26, 30), [0, 1], [1.12, 1]),
+        }}
+      />
+      {/* המקור */}
+      <T x={0} y={-262} size={52} weight={300} style={kin(f, 44, 18, 0)}>
+        על פי שיעור
+      </T>
+      <T x={0} y={-150} size={116} font={frank} weight={700} style={kin(f, 50, 22)}>
+        ״ענינה של
+      </T>
+      <T x={0} y={-25} size={116} font={frank} weight={700} style={kin(f, 58, 22)}>
+        תורת החסידות״
+      </T>
+      <T x={0} y={110} size={54} weight={700} color={ACC} style={kin(f, 70, 18, 0)}>
         נפלאות וישלח תשפ״ז · הערה יא
       </T>
+      <T x={0} y={265} size={58} weight={700} style={kin(f, 82, 20, 0)}>
+        הרב יצחק גינזבורג שליט״א
+      </T>
+      {/* גל עיני על לוח בהיר */}
+      <div
+        style={{
+          position: "absolute",
+          left: -330,
+          top: 395,
+          width: 660,
+          height: 270,
+          borderRadius: 18,
+          background: "#F1E6CC",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.45)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: p(f, 96, 22),
+          translate: `0px ${(1 - p(f, 96, 26)) * 40}px`,
+        }}
+      >
+        <Img src={staticFile("logos/gal-einai.png")} style={{ width: 590 }} />
+      </div>
     </World>
   );
 };
 
 // ---------- גימור קולנועי ----------
 const Finish: React.FC<{ f: number; real: number }> = ({ f, real }) => {
-  const fade = interpolate(f, [0, 12, TOTAL - 24, TOTAL], [1, 0, 0, 1], clamp);
+  // כניסה, מעבר לשחור בין הסרטון לפלח הסיום, ויציאה
+  const fade =
+    real < MAIN_TOTAL
+      ? interpolate(real, [0, 12, MAIN_TOTAL - 24, MAIN_TOTAL], [1, 0, 0, 1], clamp)
+      : interpolate(real, [MAIN_TOTAL, MAIN_TOTAL + 14, OUT_TOTAL - 24, OUT_TOTAL], [1, 0, 0, 1], clamp);
   // הבזק קצר בכל קאט
   const flash = Math.max(
     interpolate(f, [CUT1 - 1, CUT1, CUT1 + 6], [0, 0.18, 0], clamp),
@@ -616,9 +690,10 @@ const REMAP: [number, number][] = [
   [1977, 1084], // "לחוש את העצם"
   [2106, 1108], // "מי אני"
   [2139, 1120], // "ומה אני"
-  [2338, TOTAL],
+  [2280, TOTAL],
 ];
-const OUT_TOTAL = REMAP[REMAP.length - 1][0];
+const MAIN_TOTAL = REMAP[REMAP.length - 1][0];
+const OUT_TOTAL = MAIN_TOTAL + END_LEN;
 const remap = (f: number) =>
   interpolate(
     f,
@@ -642,7 +717,15 @@ export const MyComponent: React.FC = () => {
       : 0.75);
   return (
     <AbsoluteFill style={{ backgroundColor: BG, overflow: "hidden" }}>
-      {f < CUT1 ? <Shot1 f={f} /> : f < CUT2 ? <Shot2 f={f} /> : <Shot3 f={f} />}
+      {real >= MAIN_TOTAL ? (
+        <EndCard f={real - MAIN_TOTAL} />
+      ) : f < CUT1 ? (
+        <Shot1 f={f} />
+      ) : f < CUT2 ? (
+        <Shot2 f={f} />
+      ) : (
+        <Shot3 f={f} />
+      )}
       <Finish f={f} real={real} />
       <Audio src={staticFile("audio/nigun-734-piano.mp3")} volume={musicVol} />
       {HAS_NARRATION ? (
