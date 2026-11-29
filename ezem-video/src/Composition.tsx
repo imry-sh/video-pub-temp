@@ -530,8 +530,11 @@ const Shot3: React.FC<{ f: number }> = ({ f }) => {
       <T x={-10} y={430} size={44} weight={700}>
         <Words text="מקבלים ׳חוש׳ באותו עצם" f={f} start={1084} stagger={4} />
       </T>
-      <T x={-10} y={700} size={28} color={BLUE} style={{ ...kin(f, 1150, 18, 0) }}>
-        עפ״י הערה יא
+      <T x={-10} y={640} size={34} weight={400} color={BLUE} style={{ ...kin(f, 1130, 18, 0) }}>
+        על פי שיעור ״ענינה של תורת החסידות״
+      </T>
+      <T x={-10} y={690} size={34} weight={700} color={BLUE} style={{ ...kin(f, 1136, 18, 0) }}>
+        נפלאות וישלח תשפ״ז · הערה יא
       </T>
     </World>
   );
