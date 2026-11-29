@@ -535,6 +535,61 @@ const Shot3: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
+// ---------- הוק: פריים פתיחה (מלא כבר מהפריים הראשון - משמש גם כתמונת שער) ----------
+const HOOK_LEN = 48;
+const Hook: React.FC<{ f: number }> = ({ f }) => {
+  const cam = camAt(f, [
+    { f: 0, x: 0, y: 0, z: 1.0, r: 0 },
+    { f: HOOK_LEN, x: 0, y: 30, z: 1.03, r: -0.6, e: Easing.bezier(0.3, 0, 0.7, 1) },
+  ]);
+  const pulse = 1 + 0.04 * Math.sin(f / 3.2);
+  return (
+    <World cam={cam} frame={f}>
+      <Grid />
+      <Svg>
+        <circle cx={0} cy={130} r={250} fill="url(#hookGlow)" />
+        <defs>
+          <radialGradient id="hookGlow">
+            <stop offset="0" stopColor={ACC} stopOpacity={0.55} />
+            <stop offset="1" stopColor={ACC} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <g transform={`translate(0 130) rotate(${f * 2.2})`}>
+          <circle r={215} fill="none" stroke={ACC} strokeWidth={3} strokeDasharray="10 16" />
+          <circle r={300} fill="none" stroke={DIM} strokeWidth={1.6} strokeDasharray="4 12" />
+        </g>
+        <path d="M-520 130 L-240 130 M240 130 L520 130 M0 -150 L0 -110 M0 370 L0 410" stroke={ACC} strokeWidth={2.4} />
+        <path d="M600 -230 L-600 -230" stroke={BLUE} strokeWidth={2.4} strokeDasharray="60 14 8 14" />
+      </Svg>
+      <div
+        style={{
+          position: "absolute",
+          left: -130,
+          top: 0,
+          width: 260,
+          height: 260,
+          borderRadius: "50%",
+          background: ACC,
+          scale: pulse,
+          boxShadow: "0 0 80px rgba(226,84,60,0.6)",
+        }}
+      />
+      <T x={0} y={-640} size={168} weight={900}>
+        מה בך
+      </T>
+      <T x={0} y={-440} size={150} weight={900}>
+        יכול להשתנות?
+      </T>
+      <T x={0} y={530} size={104} font={frank} weight={700}>
+        ומה —
+      </T>
+      <T x={0} y={665} size={128} font={frank} weight={700} color={ACC}>
+        לעולם לא.
+      </T>
+    </World>
+  );
+};
+
 // ---------- פלח סיום: מקור ולוגואים ----------
 const END_LEN = 240;
 const EndCard: React.FC<{ f: number }> = ({ f }) => {
@@ -611,14 +666,16 @@ const EndCard: React.FC<{ f: number }> = ({ f }) => {
 };
 
 // ---------- גימור קולנועי ----------
-const Finish: React.FC<{ f: number; real: number }> = ({ f, real }) => {
+const Finish: React.FC<{ f: number; real: number; hook?: boolean }> = ({ f, real, hook }) => {
   // כניסה, מעבר לשחור בין הסרטון לפלח הסיום, ויציאה
-  const fade =
-    real < MAIN_TOTAL
-      ? interpolate(real, [0, 12, MAIN_TOTAL - 24, MAIN_TOTAL], [1, 0, 0, 1], clamp)
+  const fade = hook
+    ? 0
+    : real < MAIN_TOTAL
+      ? interpolate(real, [MAIN_TOTAL - 24, MAIN_TOTAL], [0, 1], clamp)
       : interpolate(real, [MAIN_TOTAL, MAIN_TOTAL + 14, OUT_TOTAL - 24, OUT_TOTAL], [1, 0, 0, 1], clamp);
   // הבזק קצר בכל קאט
   const flash = Math.max(
+    hook ? 0 : interpolate(real, [SKIP, SKIP + 7], [0.22, 0], clamp),
     interpolate(f, [CUT1 - 1, CUT1, CUT1 + 6], [0, 0.18, 0], clamp),
     interpolate(f, [CUT2 - 1, CUT2, CUT2 + 8], [0, 0.12, 0], clamp),
   );
@@ -695,6 +752,9 @@ const REMAP: [number, number][] = [
 ];
 const MAIN_TOTAL = REMAP[REMAP.length - 1][0];
 const OUT_TOTAL = MAIN_TOTAL + END_LEN;
+// מדלגים על ההתחלה הריקה של הסרטון הראשי אחרי ההוק
+const SKIP = 22;
+const FULL_TOTAL = HOOK_LEN + OUT_TOTAL - SKIP;
 const remap = (f: number) =>
   interpolate(
     f,
@@ -708,14 +768,42 @@ const HAS_NARRATION = true;
 const VO_START = 30;
 const VO_END = VO_START + Math.round(75.5 * 30);
 
+const HookScene: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: "hidden" }}>
+      <Hook f={f} />
+      <Finish f={f} real={f} hook />
+    </AbsoluteFill>
+  );
+};
+
 export const MyComponent: React.FC = () => {
-  const real = useCurrentFrame();
+  const musicVol = (g: number) => {
+    const t = g - HOOK_LEN + SKIP;
+    return (
+      interpolate(g, [0, 6, FULL_TOTAL - 75, FULL_TOTAL], [0.5, 1, 1, 0], clamp) *
+      (HAS_NARRATION
+        ? interpolate(t, [-HOOK_LEN, 0, VO_START, VO_START + 15, VO_END, VO_END + 30], [0.9, 0.7, 0.7, 0.26, 0.26, 0.7], clamp)
+        : 0.75)
+    );
+  };
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG }}>
+      <Sequence durationInFrames={HOOK_LEN}>
+        <HookScene />
+      </Sequence>
+      <Sequence from={HOOK_LEN}>
+        <Main />
+      </Sequence>
+      <Audio src={staticFile("audio/nigun-734-piano.mp3")} volume={musicVol} />
+    </AbsoluteFill>
+  );
+};
+
+const Main: React.FC = () => {
+  const real = useCurrentFrame() + SKIP;
   const f = remap(real);
-  const musicVol = (t: number) =>
-    interpolate(t, [0, 45, OUT_TOTAL - 75, OUT_TOTAL], [0, 1, 1, 0], clamp) *
-    (HAS_NARRATION
-      ? interpolate(t, [0, VO_START, VO_START + 15, VO_END, VO_END + 30], [0.7, 0.7, 0.26, 0.26, 0.7], clamp)
-      : 0.75);
   return (
     <AbsoluteFill style={{ backgroundColor: BG, overflow: "hidden" }}>
       {real >= MAIN_TOTAL ? (
@@ -728,9 +816,8 @@ export const MyComponent: React.FC = () => {
         <Shot3 f={f} />
       )}
       <Finish f={f} real={real} />
-      <Audio src={staticFile("audio/nigun-734-piano.mp3")} volume={musicVol} />
       {HAS_NARRATION ? (
-        <Sequence from={VO_START}>
+        <Sequence from={VO_START - SKIP}>
           <Audio src={staticFile("audio/narration.mp3")} volume={1} />
         </Sequence>
       ) : null}
@@ -743,7 +830,7 @@ export const MyComposition = () => {
     <Composition
       id="EtzemMidotLevushim"
       component={MyComponent}
-      durationInFrames={OUT_TOTAL}
+      durationInFrames={FULL_TOTAL}
       fps={FPS}
       width={W}
       height={H}
