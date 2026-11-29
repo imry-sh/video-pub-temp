@@ -422,7 +422,7 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
       {/* ---------- תחנה B: לבושים ---------- */}
       <div style={{ position: "absolute", left: 0, top: 820, rotate: "5deg", opacity: 1 - p(f, 565, 20) }}>
         <T x={0} y={-180} size={22} color={BLUE} style={{ ...kin(f, 372, 18, 0) }}>
-          שכבה חיצונית · 03
+          לבושים · 03
         </T>
         <T x={0} y={-110} size={82} weight={900} style={kin(f, 378, 22)}>
           לבושים
@@ -447,7 +447,7 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
       {/* ---------- תחנה C: מדות ---------- */}
       <div style={{ position: "absolute", left: -760, top: 0, rotate: "90deg", opacity: p(f, 590, 20) * (1 - p(f, 790, 20)) }}>
         <T x={0} y={-190} size={22} color={BLUE} style={{ ...kin(f, 612, 18, 0) }}>
-          שכבה אמצעית · 02
+          מדות · 02
         </T>
         <T x={0} y={-120} size={82} weight={900} style={kin(f, 618, 22)}>
           מדות
@@ -477,7 +477,7 @@ const Shot2: React.FC<{ f: number }> = ({ f }) => {
       {/* ---------- תחנה D: עצם ---------- */}
       <div style={{ position: "absolute", left: 0, top: 0, rotate: "183deg", opacity: p(f, 815, 20) * (1 - p(f, 990, 14)) }}>
         <T x={0} y={-118} size={10} color={BLUE} style={{ ...kin(f, 830, 16, 0) }}>
-          שכבה פנימית · 01
+          עצם · 01
         </T>
         <T x={0} y={-92} size={30} weight={900} color={ACC} style={kin(f, 836, 20)}>
           עצם
